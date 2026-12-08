@@ -1,4 +1,4 @@
-# Agent usage for Herdr
+# Usage status bar
 
 See Claude Code, Codex and Antigravity usage limits and reset times in Herdr's status bar.
 Hover over a service for details, or click its logo to choose which limit to show.
@@ -6,6 +6,12 @@ Hover over a service for details, or click its logo to choose which limit to sho
 ![Claude Code, Codex and Antigravity usage in the Herdr status bar](preview.png)
 
 ## Install
+
+Copy this line to your agent:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/LyKex/herdr-agent-usage
+```
 
 Clone this repository, then run the following command from its folder:
 
@@ -35,3 +41,8 @@ Replace `on` with `off` to restore your previous status-line settings.
 - We assume the same account for each harness across machines. The latest available report is displayed.
 
 [See RECIPE.md for details](RECIPE.md)
+
+## Credits
+
+The idea of using statusline hooks to collect usage data comes from
+[herunan/herdr-over9k](https://github.com/herunan/herdr-over9k/).

@@ -1,9 +1,12 @@
-# Agent usage
+# Usage status bar
 
 A compact bottom status bar showing your connected computer, agent count and
 Claude Code, Codex and Antigravity plan limits with reset countdowns.
 
-![Agent usage status bar](preview.png)
+![Usage status bar](preview.png)
+
+The idea of using statusline hooks to collect usage data comes from
+[herunan/herdr-over9k](https://github.com/herunan/herdr-over9k/).
 
 ## What you see
 
