@@ -1,6 +1,7 @@
 // Workspace status bar with compact usage limits for Claude, Codex and
 // Antigravity (agy).
-// - Codex: asked live (codex-limits.py -> `codex app-server`, account/rateLimits/read).
+// - Codex: asked live here and on ready Herdr machines; latest successful reply wins.
+//   Assumes the same account everywhere (codex-limits.py -> `codex app-server`).
 // - Claude, Antigravity: they hand plan limits only to their status line, so
 //   statusline/*.sh (installed by setup.sh) record them in ~/.cache/usage-status/,
 //   read here and on connected machines.
@@ -101,6 +102,7 @@ export default class UsageStatus extends View {
     this.machineRows = {};
     this.remote = {};
     this.fetching = new Set();
+    this.codexFetching = new Set();
     this.codex = null;
     this.picked = { ...(shared(HEADLINE_KEY) ?? {}) };
     if (checking()) return;
@@ -131,17 +133,36 @@ export default class UsageStatus extends View {
     });
   }
 
-  // Keeps the last answer when Codex is offline or slow.
+  // Query each machine's own Codex login. Completion order determines freshness,
+  // without relying on synchronized machine clocks or adding account usage totals.
   loadCodex(cx) {
     cx.spawn(async (cx) => {
-      const r = await exec("python3", [`${MOD()}/codex-limits.py`], { timeout: 20000 }).catch(() => null);
-      let codex = null;
-      try { codex = r?.stdout.trim() ? JSON.parse(r.stdout) : null; } catch {}
-      if (codex) {
-        this.codex = codex;
-        this.build();
-        cx.notify();
-      }
+      const script = await readTextFile(`${MOD()}/codex-limits.py`).catch(() => null);
+      if (!script) return;
+      const ready = () => (machines() ?? []).filter((m) => m.name && m.layout === "ready").map((m) => m.name);
+      const targets = [null, ...new Set(ready())];
+      await Promise.all(targets.map(async (on) => {
+        if (this.codexFetching.has(on)) return;
+        this.codexFetching.add(on);
+        try {
+          // Send only the helper's source, so remotes need no mod installation.
+          const r = await exec("python3", ["-c", script], { on, timeout: 20000 });
+          if (r.code !== 0 || (on && !ready().includes(on))) return;
+          const codex = JSON.parse(r.stdout);
+          if (!codex || (codex.plan != null && typeof codex.plan !== "string")
+              || !Array.isArray(codex.limits) || !codex.limits.length
+              || !codex.limits.every((w) => w && Number.isFinite(w.used)
+                && (w.window == null || (Number.isFinite(w.window) && w.window > 0))
+                && (w.resets_at == null || Number.isFinite(w.resets_at)))) return;
+          this.codex = codex;
+          this.build();
+          cx.notify();
+        } catch {
+          // Missing CLI/login, offline machines and bad output keep the last answer.
+        } finally {
+          this.codexFetching.delete(on);
+        }
+      }));
     });
   }
 

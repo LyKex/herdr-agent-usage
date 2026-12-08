@@ -64,10 +64,25 @@ also append to a column root. It preserves an already integrated usage block.
 
 ### Harness setup
 
-Codex needs a signed-in `codex` executable on Herdr's PATH. The mod starts
-`codex app-server` and requests `account/rateLimits/read` every two minutes using
-Codex's existing authentication. No active coding session or status-line hook is
-required. A failed query retains the last successful result.
+Every two minutes, Codex is queried locally and on each ready Herdr-connected
+machine through `exec(..., {on: machine})`. Each target needs Python 3 and a
+signed-in `codex` executable in the environment Herdr uses there. The mod sends
+the bundled helper source as `python3 -c`, so remote machines do not need the mod
+installed. Each helper starts `codex app-server` and requests
+`account/rateLimits/read` using that machine's existing Codex authentication.
+No active coding session or status-line hook is required.
+
+Assume the same Codex account on all machines: there is no account-ID matching.
+The most recent successful reply received by Herdr replaces the entire displayed
+Codex report; usage is never summed. Freshness follows local receipt order rather
+than remote timestamps, avoiding clock-skew comparisons. The API does not supply
+a server-side freshness timestamp here, so this means latest successful refresh,
+not a guarantee of the newest underlying server data. At most one Codex request
+per machine is in flight, with a 20-second exec timeout and a 15-second helper
+timeout. Failed/empty/malformed replies preserve the last good report. Replies
+from machines that are no longer ready are ignored; an already displayed report
+can remain until another successful reply. Newly connected machines are included
+at the next two-minute poll.
 
 Claude Code and Antigravity provide usage through status-line input. Hook setup
 is an explicit per-machine opt-in; the installer does not edit agent settings.
@@ -105,7 +120,9 @@ configure its hooks separately and connect it through Herdr.
   lookup by conversation ID as a fallback. It is installed together with the quota hook.
 - The inherited `api-cost.py` helper can scan Claude transcripts for estimated
   costs, but the view's API-cost row and calls to that helper remain disabled.
-- Codex account queries may reach the network through Codex. The module has no
+- Codex queries run both locally and on ready connected machines and may reach the
+  network through each machine's Codex. Only helper source is sent; local auth files
+  are not copied to remote machines. The module has no
   separate telemetry/upload endpoint. Agent settings, credentials, usage caches,
   transcripts and conversation databases are not bundled with the module.
 
@@ -130,6 +147,7 @@ windows may have insufficient space for all footer items; there is no paging.
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+node --test tests/test_codex.mjs
 herdr-app check mods/usage-status
 ```
 
